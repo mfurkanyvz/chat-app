@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b2b"><title>Şanlıurfa 3D Dijital Şehir</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{color-scheme:dark;--panel:#101b2bf2;--line:#ffffff20;--muted:#aab8ca;--accent:#5bd0c2}
+*{box-sizing:border-box}html,body,#map{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#dce5e9}
+.panel{position:absolute;z-index:5;top:14px;left:14px;width:min(360px,calc(100vw - 28px));background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 12px 40px #0004;backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#1a9d9a,#2857a6);display:grid;place-items:center;font-size:20px}.brand h1{font-size:16px;margin:0}.brand p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.search{display:flex;gap:7px;margin-top:14px}.search input{min-width:0;flex:1;background:#ffffff12;border:1px solid var(--line);border-radius:10px;padding:11px;color:white;outline:none}.search button,.tools button,.districts button{border:1px solid var(--line);border-radius:10px;background:#ffffff12;color:#fff;padding:9px 11px;cursor:pointer}.search button{background:#197f80;border:0}
+.caption{font-size:11px;color:var(--muted);margin:12px 0 7px}.districts{display:flex;flex-wrap:wrap;gap:6px}.districts button{font-size:12px}.districts button:hover,.tools button:hover{background:#ffffff28}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.tools button{font-size:12px}.status{font-size:11px;color:var(--muted);margin-top:11px;line-height:1.45}.status b{color:#8ee1d4}.legend{position:absolute;z-index:4;bottom:18px;left:14px;background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.6;max-width:calc(100vw - 28px)}
+#message{position:absolute;z-index:6;top:14px;right:14px;background:#7b2d2d;color:white;border-radius:10px;padding:10px 12px;max-width:330px;font-size:12px;display:none}
+.maplibregl-ctrl-group{border-radius:10px!important;overflow:hidden}.maplibregl-ctrl button{width:34px;height:34px}
+@media(max-width:600px){.panel{top:8px;left:8px;width:calc(100vw - 16px);padding:12px}.legend{bottom:10px;left:8px}.maplibregl-ctrl-top-right{top:250px!important}.brand h1{font-size:15px}}
+</style></head>
+<body><div id="map"></div>
+<section class="panel">
+ <div class="brand"><div class="logo">🏙️</div><div><h1>Şanlıurfa 3D Dijital Şehir</h1><p>Haliliye · Eyyübiye · Karaköprü</p></div></div>
+ <form class="search" id="search"><input id="q" placeholder="Adres, cadde veya yer ara…" autocomplete="off"><button>Ara</button></form>
+ <div class="caption">İLÇEYE GİT</div><div class="districts">
+ <button data-center="38.795,37.166">Haliliye</button><button data-center="38.795,37.145">Eyyübiye</button><button data-center="38.795,37.205">Karaköprü</button>
+ </div>
+ <div class="tools"><button id="toggle3d">3D binalar: açık</button><button id="locate">Konumuma git</button><button id="pois">Önemli yerleri yükle</button><button id="reset">Şehir geneli</button></div>
+ <div class="status" id="status"><b>Harita hazırlanıyor…</b><br>Güncel harita katmanları internet üzerinden yüklenir.</div>
+</section>
+<div id="message"></div>
+<div class="legend">🧱 3D binalar · 📍 Önemli yerler<br>Veri: OpenStreetMap · Harita: OpenFreeMap</div>
+<script>
+const statusEl=document.getElementById('status'),message=document.getElementById('message');
+function say(t){statusEl.innerHTML=t}function warn(t){message.textContent=t;message.style.display='block';setTimeout(()=>message.style.display='none',7000)}
+const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[38.795,37.166],zoom:12.2,pitch:55,bearing:-12,antialias:true});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
+let buildings=true,poiMarkers=[];
+map.on('load',()=>{
+ try{
+  const style=map.getStyle();const sourceId=Object.keys(style.sources||{}).find(k=>style.sources[k].type==='vector');
+  if(sourceId){const before=(style.layers||[]).find(l=>l.type==='symbol')?.id;
+   map.addLayer({id:'urfa-3d-buildings',type:'fill-extrusion',source:sourceId,'source-layer':'building',minzoom:13,filter:['all',['!=',['get','hide_3d'],'true'],['has','render_height']],paint:{'fill-extrusion-color':['interpolate',['linear'],['get','render_height'],0,'#b9c5c8',20,'#9daeb3',60,'#7e969e'],'fill-extrusion-height':['to-number',['get','render_height'],0],'fill-extrusion-base':['to-number',['get','render_min_height'],0],'fill-extrusion-opacity':0.88}},before);
+  }
+ }catch(e){console.log('3D katmanı eklenemedi',e)}
+ say('<b>Harita hazır.</b><br>Yakınlaştırdıkça bina detayları görünür. 3D binalar için 13+ yakınlaştırma kullan.');
+});
+map.on('error',e=>{if(e.error)console.log(e.error)});
+document.querySelectorAll('[data-center]').forEach(b=>b.onclick=()=>{const c=b.dataset.center.split(',').map(Number);map.flyTo({center:c,zoom:14.5,pitch:60,duration:1400})});
+document.getElementById('toggle3d').onclick=()=>{buildings=!buildings;if(map.getLayer('urfa-3d-buildings'))map.setLayoutProperty('urfa-3d-buildings','visibility',buildings?'visible':'none');document.getElementById('toggle3d').textContent='3D binalar: '+(buildings?'açık':'kapalı')};
+document.getElementById('reset').onclick=()=>map.flyTo({center:[38.795,37.166],zoom:12.2,pitch:50,bearing:-12});
+document.getElementById('locate').onclick=()=>{if(!navigator.geolocation){warn('Bu tarayıcı konum erişimini desteklemiyor.');return}navigator.geolocation.getCurrentPosition(p=>map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:16,pitch:60}),()=>warn('Konum izni alınamadı. Tarayıcı ayarlarından konum izni verin.'))};
+document.getElementById('search').onsubmit=async e=>{e.preventDefault();const q=document.getElementById('q').value.trim();if(!q)return;say('Aranıyor…');try{const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q+', Şanlıurfa, Türkiye');const r=await fetch(u);const d=await r.json();if(!d.length){say('Sonuç bulunamadı.');return}const p=d[0];map.flyTo({center:[+p.lon,+p.lat],zoom:16,pitch:60});say('<b>Bulundu:</b><br>'+p.display_name)}catch(err){say('Arama servisine ulaşılamadı. Biraz sonra tekrar deneyin.')}};
+document.getElementById('pois').onclick=async()=>{say('Önemli yerler OpenStreetMap üzerinden aranıyor…');const b=map.getBounds(),s=b.getSouth(),w=b.getWest(),n=b.getNorth(),e=b.getEast();const query='[out:json][timeout:20];(node[amenity]('+s+','+w+','+n+','+e+');way[amenity]('+s+','+w+','+n+','+e+');node[leisure]('+s+','+w+','+n+','+e+');node[tourism]('+s+','+w+','+n+','+e+'););out center 120;';
+try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:query});if(!r.ok)throw Error('service');const d=await r.json();poiMarkers.forEach(m=>m.remove());poiMarkers=[];d.elements.forEach(el=>{const tags=el.tags||{},lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(!lat||!lon)return;const name=tags.name||tags.amenity||tags.leisure||tags.tourism||'Önemli yer';const elmt=document.createElement('div');elmt.style.cssText='width:12px;height:12px;border:2px solid white;border-radius:50%;background:#e5a23c;box-shadow:0 1px 6px #0008';const popup=new maplibregl.Popup({offset:12}).setHTML('<b>'+String(name).replace(/[<>&]/g,'')+'</b>');poiMarkers.push(new maplibregl.Marker({element:elmt}).setLngLat([lon,lat]).setPopup(popup).addTo(map))});say('<b>'+poiMarkers.length+' yer gösteriliyor.</b><br>Haritayı başka bölgeye taşıyıp yeniden yükleyebilirsiniz.')}catch(err){say('Önemli yerler servisi şu anda yanıt vermiyor. Daha sonra tekrar deneyin.')}};
+</script></body></html>
